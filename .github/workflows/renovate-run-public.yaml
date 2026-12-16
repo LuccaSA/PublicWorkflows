@@ -14,7 +14,9 @@ name: Renovate Run
 #   repositories, and gh is preinstalled.
 #
 # Callers must only use schedule and workflow_dispatch triggers, with
-# `secrets: inherit` for RENOVATE_RUNNER_PRIVATE_KEY.
+# `secrets: inherit` for RENOVATE_PUBLIC_RUNNER_PRIVATE_KEY. That app is not the
+# private workflow's RENOVATE_RUNNER: it is installed on renovate-config only,
+# because its key is exposed to public repositories.
 
 on:
   workflow_call:
@@ -40,8 +42,8 @@ jobs:
         id: get_token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          private-key: ${{ secrets.RENOVATE_RUNNER_PRIVATE_KEY }}
-          client-id: ${{ vars.RENOVATE_RUNNER_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_PUBLIC_RUNNER_PRIVATE_KEY }}
+          client-id: ${{ vars.RENOVATE_PUBLIC_RUNNER_CLIENT_ID }}
           owner: ${{ github.repository_owner }}
           repositories: renovate-config
           permission-actions: write # gh workflow run, nothing else
