@@ -1,0 +1,60 @@
+name: Renovate Run
+
+# Public copy of LuccaSA/renovate-config's renovate-run.yml: a public repository
+# cannot call a reusable workflow stored in a private one, even with the
+# organization access setting. Like the original, it only dispatches
+# renovate.yml in renovate-config, where Renovate actually runs with its
+# secrets and config; nothing else happens here.
+#
+# Differences with the private workflow:
+# - The target is always the calling repository (no caller_repository input),
+#   so a public repository cannot trigger a run on another one.
+# - ubuntu-latest instead of lucca-ci-small and the lucca-ci container:
+#   self-hosted runners and private ghcr images are not available to public
+#   repositories, and gh is preinstalled.
+#
+# Callers must only use schedule and workflow_dispatch triggers, with
+# `secrets: inherit` for RENOVATE_PUBLIC_RUNNER_PRIVATE_KEY. That app is not the
+# private workflow's RENOVATE_RUNNER: it is installed on renovate-config only,
+# because its key is exposed to public repositories.
+
+on:
+  workflow_call:
+    inputs:
+      dry_run:
+        description: Run Renovate in dry-run mode
+        required: false
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  trigger-renovate:
+    name: Trigger renovate.yml
+    # Forks keep the caller workflow but have no access to the app secret.
+    if: github.repository_owner == 'LuccaSA'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Get token
+        id: get_token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          private-key: ${{ secrets.RENOVATE_PUBLIC_RUNNER_PRIVATE_KEY }}
+          client-id: ${{ vars.RENOVATE_PUBLIC_RUNNER_CLIENT_ID }}
+          owner: ${{ github.repository_owner }}
+          repositories: renovate-config
+          permission-actions: write # gh workflow run, nothing else
+      - name: Trigger Renovate workflow
+        env:
+          GH_TOKEN: ${{ steps.get_token.outputs.token }}
+          CALLER_REPOSITORY: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          gh workflow run renovate.yml \
+            --repo LuccaSA/renovate-config \
+            --ref main \
+            --field caller_repository="$CALLER_REPOSITORY" \
+            --field dry_run="$DRY_RUN"
